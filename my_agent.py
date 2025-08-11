@@ -1,3 +1,4 @@
+import copy
 import math 
 import random 
 import numpy as np 
@@ -14,6 +15,12 @@ class XNimmtAgent():
 
     def AgentFunction(self, percepts): 
         my_hand, table = percepts[0], percepts[1] 
+
+        def evaluate_state(state):
+            _, table = state
+            total_table_points = sum(c[1] for row in table for c in row)
+            return -total_table_points
+
 
         # Simulate opponent hand by sampling unseen cards and picking 5 randomly 
         def their_hand(percepts): 
@@ -39,33 +46,40 @@ class XNimmtAgent():
                     values.append(5) 
                 return max(values) if values else 1 
 
-            # Return cards with their assigned values 
+
+            #return the cards values that correspons to the remaining cards
             return [(c, get_card_value(c)) for c in random.sample(remaining_cards, min(5, len(remaining_cards)))] 
 
-        def MiniMax(state, maximize, depth): 
+        def MiniMax(state, maximize, depth, alpha=-math.inf, beta=math.inf): 
             my_hand = state[0] 
             table = state[1] 
-            if depth == 0 or len(my_hand) == 0: 
-                return None, 0   
+            if depth == 0 or not my_hand:
+                return None, evaluate_state(state)  
 
             if maximize: 
                 best_action, best_value = None, -math.inf 
                 for card in my_hand: 
-                    new_hand = [c for c in my_hand if c != card]  # simulate new hand 
-                    new_table, points, _ = table_resolve(table.copy(), card, 4) 
-                    _, nextValue = MiniMax((new_hand, new_table), False, depth - 1) 
-                    if points > best_value: 
-                        best_value = points 
-                        best_action = card 
+                    new_hand = [c for c in my_hand if c != card]  # simulate new hand (removing the played card)
+                    new_table, points, _ = table_resolve(copy.deepcopy(table), card, self.xth_card_takes) 
+                    _, value = MiniMax((new_hand, new_table), False, depth - 1, alpha, beta) 
+                    score = points + value  
+                    if score > best_value:
+                        best_value, best_action = score, card
+                        alpha = max(alpha, best_value)
+                    if beta <= alpha:
+                        break
                 return best_action, best_value 
 
             else:  
                 best_value = math.inf 
                 for card in their_hand(state): 
-                    new_table, points, _ = table_resolve(table.copy(), card, 4) 
-                    _, nextValue = MiniMax((my_hand, new_table), True, depth - 1) 
-                    if points < best_value: 
-                        best_value = points 
+                    new_table, points, _ = table_resolve(copy.deepcopy(table), card, self.xth_card_takes) 
+                    _, value = MiniMax((my_hand, new_table), True, depth - 1) 
+                    score = -points + value 
+                    best_value = min(best_value, score)
+                    beta = min(beta, best_value)
+                    if beta <= alpha:
+                        break
                 return None, best_value  
 
         best_card, _ = MiniMax((my_hand, table), True, 3) 
