@@ -11,7 +11,7 @@ game_settings = {
     "maxCardsInHand": 5,           # number of cards each player has at the start of the game
     "XthCardTakes": 4,             # the card that takes the row
     "numRows": 3,                  # number of rows on the table
-    "totalNumberOfGames": 100,     # total number of games played
+    "totalNumberOfGames": 200,     # total number of games played
     "verboseLevel": 0,             # level of verbosity of the game output
                                    # 0 - no output, 1 - summary of the game,
                                    # 2 - detailed output    

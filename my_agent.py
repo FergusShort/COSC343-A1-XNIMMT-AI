@@ -31,7 +31,7 @@ class XNimmtAgent():
 
 
         def evaluate_state(my_score, opp_score, table, xth_card_takes):
-            score_diff = (my_score - opp_score) *1000
+            score_diff = (my_score - opp_score) * 1000
 
 
             risk_penalty = 0
@@ -39,9 +39,9 @@ class XNimmtAgent():
                 row_points = sum(c[1] for c in row)
                 cards_needed = xth_card_takes - len(row)
                 if cards_needed == 1:
-                    risk_penalty += row_points * 50
+                    risk_penalty += row_points *500
                 elif cards_needed == 2:
-                    risk_penalty += row_points * 20
+                    risk_penalty += row_points *200
 
             return score_diff - risk_penalty
 
@@ -49,51 +49,100 @@ class XNimmtAgent():
         
 
         def MiniMax(state, maximize, depth, alpha=float(-np.inf), beta=float(np.inf)):
-            my_hand, table, my_score, opp_score = state
+            my_hand, enemy_hand, table, my_score, opp_score = state
 
-            if depth == 0 or not my_hand:
+            if depth == 0 or not my_hand or not enemy_hand:
                 return None, evaluate_state(my_score, opp_score, table, self.xth_card_takes)
 
+            best_action = None
+
             if maximize:
-                best_action, best_value = None, float(-np.inf)
-                for card in my_hand:
-                    new_hand = [c for c in my_hand if c != card]
-                    new_table, points, _ = table_resolve(copy.deepcopy(table), card, self.xth_card_takes)
+                best_value = float(-np.inf)
+                # cards must play simultaneously
+                for my_card in my_hand:
+                    for opp_card in enemy_hand:
+                        # new decks
+                        new_my_hand = [c for c in my_hand if c != my_card]
+                        new_opp_hand = [c for c in enemy_hand if c != opp_card]
+                        new_table = copy.deepcopy(table)
+                        new_my_score = my_score
+                        new_opp_score = opp_score
 
-                    new_my_score = my_score + points  
+                        # Determine who goes first based on card values
+                        if my_card < opp_card:
+                            # if I go first
+                            new_table, points, _ = table_resolve(new_table, my_card, self.xth_card_takes)
+                            new_my_score += points
+                            new_table, points, _ = table_resolve(new_table, opp_card, self.xth_card_takes)
+                            new_opp_score += points
+                        else:
+                            # if th Opponent goes first
+                            new_table, points, _ = table_resolve(new_table, opp_card, self.xth_card_takes)
+                            new_opp_score += points
+                            new_table, points, _ = table_resolve(new_table, my_card, self.xth_card_takes)
+                            new_my_score += points
 
-                    _, value = MiniMax((new_hand, new_table, new_my_score, opp_score),
-                           False, depth - 1, alpha, beta)
+                        
+                        _, value = MiniMax(
+                            (new_my_hand, new_opp_hand, new_table, new_my_score, new_opp_score),
+                            False, depth - 1, alpha, beta
+                        )
 
-                    if value > best_value:
-                        best_value, best_action = value, card
-                        alpha = max(alpha, best_value)
+                        if value > best_value:
+                            best_value = value
+                            best_action = my_card
+                            alpha = max(alpha, best_value)
+                        if beta <= alpha:
+                            break
                     if beta <= alpha:
                         break
+                    
                 return best_action, best_value
 
             else:
                 best_value = float(np.inf)
-                for card in enemy_hand:
-                    new_table, points, _ = table_resolve(copy.deepcopy(table), card, self.xth_card_takes)
+                # Opponent tries all pairs of their card and my card
+                for opp_card in enemy_hand:
+                    for my_card in my_hand:
+                        new_my_hand = [c for c in my_hand if c != my_card]
+                        new_opp_hand = [c for c in enemy_hand if c != opp_card]
+                        new_table = copy.deepcopy(table)
+                        new_my_score = my_score
+                        new_opp_score = opp_score
 
-                    new_opp_score = opp_score + points  
+                        if opp_card < my_card:
+                            # Opponent goes first
+                            new_table, points, _ = table_resolve(new_table, opp_card, self.xth_card_takes)
+                            new_opp_score += points
+                            new_table, points, _ = table_resolve(new_table, my_card, self.xth_card_takes)
+                            new_my_score += points
+                        else:
+                            # I go first
+                            new_table, points, _ = table_resolve(new_table, my_card, self.xth_card_takes)
+                            new_my_score += points
+                            new_table, points, _ = table_resolve(new_table, opp_card, self.xth_card_takes)
+                            new_opp_score += points
 
-                    _, value = MiniMax((my_hand, new_table, my_score, new_opp_score),
-                           True, depth - 1, alpha, beta)
+                        _, value = MiniMax(
+                            (new_my_hand, new_opp_hand, new_table, new_my_score, new_opp_score),
+                            True, depth - 1, alpha, beta
+                        )
 
-                    if value < best_value:
-                        best_value = value
-                        beta = min(beta, best_value)
+                        if value < best_value:
+                            best_value = value
+                            beta = min(beta, best_value)
+                        if beta <= alpha:
+                            break
                     if beta <= alpha:
                         break
+                    
                 return None, best_value
 
 
 
 
-        # Start with both scores at 0
-        best_card, _ = MiniMax((my_hand, table, 0, 0), True, 4)
+
+        best_card, _ = MiniMax((my_hand, enemy_hand, table, 0, 0), True, 3)
         if best_card is None:
             best_card = my_hand[0]
 
